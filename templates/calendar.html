@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Calendar — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Assessment Calendar</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        {% if current_user.role == 'student' %}
+        Track upcoming assessment due dates and your completion status.
+        {% elif current_user.role == 'instructor' %}
+        Monitor assessment deadlines and pending evaluations.
+        {% else %}
+        Oversee platform-wide deadlines and flagged assessments.
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 self-start sm:self-auto">
+      <button type="button" onclick="shiftMonth(-1)"
+              class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+        ← Prev
+      </button>
+      <button type="button" onclick="goToday()"
+              class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-xs font-semibold">
+        Today
+      </button>
+      <button type="button" onclick="shiftMonth(1)"
+              class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+        Next →
+      </button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+    <!-- Month Grid -->
+    <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-4 sm:p-5 no-swipe">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="cal-month-label" class="font-bold text-lg"></h2>
+        <span id="cal-count-pill" class="text-xs font-medium text-slate-400">Loading...</span>
+      </div>
+
+      <div class="grid grid-cols-7 text-center text-[11px] font-semibold uppercase text-slate-400 pb-2">
+        <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+      </div>
+
+      <div id="cal-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+    </div>
+
+    <!-- Side Event Panel -->
+    <aside class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <h3 id="side-heading" class="font-semibold text-sm">All Upcoming Deadlines</h3>
+        <button id="clear-day-btn" type="button" onclick="clearDayFilter()" class="hidden text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+          Show All
+        </button>
+      </div>
+      <div id="events-list" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-[460px] overflow-y-auto">
+        <div class="p-6 text-center text-xs text-slate-400">Loading schedule...</div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const TONE_CLASSES = {
+    emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+    amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+    indigo: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',
+    sky: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
+    rose: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+  };
+  const DOT_CLASSES = {
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500',
+    indigo: 'bg-indigo-600',
+    sky: 'bg-sky-500',
+    rose: 'bg-rose-500'
+  };
+
+  let allEvents = [];
+  let viewDate = new Date();
+  viewDate.setDate(1);
+  let selectedDateKey = '';
+
+  function dateKey(y, mZeroBased, d) {
+    return `${y}-${String(mZeroBased + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function todayKey() {
+    const now = new Date();
+    return dateKey(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  function shiftMonth(delta) {
+    viewDate.setMonth(viewDate.getMonth() + delta);
+    renderCalendar();
+  }
+
+  function goToday() {
+    const now = new Date();
+    viewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    selectedDateKey = '';
+    renderCalendar();
+    renderEventList();
+  }
+
+  function selectDay(key) {
+    selectedDateKey = selectedDateKey === key ? '' : key;
+    renderCalendar();
+    renderEventList();
+  }
+
+  function clearDayFilter() {
+    selectedDateKey = '';
+    renderCalendar();
+    renderEventList();
+  }
+
+  function renderCalendar() {
+    const y = viewDate.getFullYear();
+    const m = viewDate.getMonth();
+    const label = viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    document.getElementById('cal-month-label').textContent = label;
+
+    const firstWeekday = new Date(y, m, 1).getDay();
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const todayStr = todayKey();
+    const monthPrefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
+
+    const monthEventsCount = allEvents.filter(ev => (ev.date || '').startsWith(monthPrefix)).length;
+    document.getElementById('cal-count-pill').textContent = `${monthEventsCount} deadline${monthEventsCount === 1 ? '' : 's'} this month`;
+
+    const byDate = {};
+    allEvents.forEach(ev => {
+      if (!ev.date) return;
+      (byDate[ev.date] ||= []).push(ev);
+    });
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push(`<div class="h-16 sm:h-20 rounded-xl bg-slate-50/50 dark:bg-slate-950/30"></div>`);
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = dateKey(y, m, d);
+      const dayEvents = byDate[key] || [];
+      const isToday = key === todayStr;
+      const isSelected = key === selectedDateKey;
+
+      const border = isSelected
+        ? 'border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
+        : (isToday
+          ? 'border-2 border-indigo-400/70 bg-white dark:bg-slate-900'
+          : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700');
+
+      const dots = dayEvents.slice(0, 4).map(ev =>
+        `<span class="h-1.5 w-1.5 rounded-full ${DOT_CLASSES[ev.tone] || DOT_CLASSES.indigo}"></span>`
+      ).join('');
+      const miniTitle = dayEvents[0]
+        ? `<p class="hidden sm:block text-[10px] font-medium truncate text-slate-600 dark:text-slate-300 mt-1">${escapeHtml(dayEvents[0].title)}</p>`
+        : '';
+
+      cells.push(`
+        <button type="button" onclick="selectDay('${key}')" class="h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl text-left flex flex-col justify-between transition ${border}">
+          <div class="flex items-center justify-between w-full">
+            <span class="text-xs font-bold ${isToday ? 'text-indigo-600 dark:text-indigo-400' : ''}">${d}</span>
+            ${dayEvents.length ? `<span class="text-[10px] font-semibold text-slate-400">${dayEvents.length}</span>` : ''}
+          </div>
+          <div>
+            ${miniTitle}
+            <div class="flex gap-1 mt-0.5 flex-wrap">${dots}</div>
+          </div>
+        </button>`);
+    }
+    document.getElementById('cal-grid').innerHTML = cells.join('');
+  }
+
+  function renderEventList() {
+    const list = document.getElementById('events-list');
+    const heading = document.getElementById('side-heading');
+    const clearBtn = document.getElementById('clear-day-btn');
+
+    const shown = selectedDateKey
+      ? allEvents.filter(ev => ev.date === selectedDateKey)
+      : allEvents;
+
+    heading.textContent = selectedDateKey ? `Due on ${selectedDateKey}` : 'All Scheduled Deadlines';
+    clearBtn.classList.toggle('hidden', !selectedDateKey);
+
+    if (!shown.length) {
+      list.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${selectedDateKey ? 'No deadlines on this date.' : 'No assessments with due dates yet.'}</div>`;
+      return;
+    }
+
+    list.innerHTML = shown.map(ev => `
+      <a href="${escapeHtml(ev.url)}" class="block p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-slate-400">${escapeHtml(ev.date)}</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${TONE_CLASSES[ev.tone] || TONE_CLASSES.indigo}">${escapeHtml(ev.badge)}</span>
+        </div>
+        <p class="mt-1 font-semibold text-sm">${escapeHtml(ev.title)}</p>
+        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(ev.meta)}</p>
+      </a>
+    `).join('');
+  }
+
+  async function loadEvents() {
+    try {
+      const res = await fetch('/api/calendar/events');
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error();
+      allEvents = data.events || [];
+    } catch (_e) {
+      allEvents = [];
+      showToast('Failed to load calendar deadlines.', 'error');
+    }
+    renderCalendar();
+    renderEventList();
+  }
+
+  loadEvents();
+</script>
+{% endblock %}

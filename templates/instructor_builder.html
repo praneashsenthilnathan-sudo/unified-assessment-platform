@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Assessment' if existing_assessment else 'Create Assessment' }} — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-4xl no-swipe">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <a href="{{ url_for('instructor.manage_assessments') }}" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">← Back to Manage Assessments</a>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">
+        {{ 'Edit Assessment' if existing_assessment else 'Create Assessment' }}
+      </h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        Build MCQ, Short Answer, or Long Answer sections. Drag or use arrows to reorder.
+      </p>
+    </div>
+    <div id="live-summary" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0 self-start sm:self-auto">
+      0 Q · 0 Marks · MCQ
+    </div>
+  </div>
+
+  <div id="builder-error" class="hidden p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm"></div>
+
+  <!-- Assessment Details -->
+  <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+    <h2 class="font-semibold text-base">Assessment Details</h2>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="sm:col-span-2">
+        <label for="a-title" class="block text-sm font-medium mb-1">Title <span class="text-rose-500">*</span></label>
+        <input id="a-title" type="text" placeholder="e.g. Data Structures Midterm"
+               value="{{ existing_assessment.title if existing_assessment else '' }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="a-desc" class="block text-sm font-medium mb-1">Description / Instructions</label>
+        <textarea id="a-desc" rows="2" placeholder="Briefly describe topics and rules..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ existing_assessment.description if existing_assessment else '' }}</textarea>
+      </div>
+
+      <div>
+        <label for="a-subject" class="block text-sm font-medium mb-1">Subject</label>
+        <input id="a-subject" type="text" placeholder="e.g. Python, DBMS, AI"
+               value="{{ existing_assessment.subject if existing_assessment else '' }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="a-duration" class="block text-sm font-medium mb-1">Duration (minutes)</label>
+        <input id="a-duration" type="number" min="1" max="300"
+               value="{{ existing_assessment.duration_minutes if existing_assessment else 30 }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="a-tags" class="block text-sm font-medium mb-1">Tags <span class="text-slate-400 font-normal">(comma separated)</span></label>
+        <input id="a-tags" type="text" placeholder="e.g. unit-1, midterm, arrays"
+               value="{{ existing_assessment.tags if existing_assessment else '' }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="a-due" class="block text-sm font-medium mb-1">Due Date <span class="text-slate-400 font-normal">(optional)</span></label>
+        <input id="a-due" type="date"
+               value="{{ existing_assessment.due_date if existing_assessment else '' }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="a-visibility" class="block text-sm font-medium mb-1">Assign To</label>
+        <select id="a-visibility" onchange="toggleGroupSelect()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+          <option value="public" {{ 'selected' if not existing_assessment or existing_assessment.visibility == 'public' else '' }}>All Students (Public)</option>
+          <option value="group" {{ 'selected' if existing_assessment and existing_assessment.visibility == 'group' else '' }}>Specific Student Group</option>
+        </select>
+      </div>
+
+      <div id="group-select-wrap" class="{{ '' if existing_assessment and existing_assessment.visibility == 'group' else 'hidden' }}">
+        <label for="a-group" class="block text-sm font-medium mb-1">Student Group</label>
+        {% if groups %}
+        <select id="a-group" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+          {% for g in groups %}
+          <option value="{{ g.id }}" {{ 'selected' if existing_assessment and existing_assessment.group_id == g.id else '' }}>
+            {{ g.name }} ({{ g.member_count }} students)
+          </option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <div class="px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 text-xs">
+          No groups yet. <a href="{{ url_for('instructor.students_overview') }}" class="font-semibold text-indigo-600 dark:text-indigo-400 underline">Create one first →</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Questions Section -->
+  <section class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="font-semibold text-base">Questions</h2>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="addQuestion('mcq')"
+                class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-xs font-semibold hover:opacity-90 transition">
+          + Add MCQ
+        </button>
+        <button type="button" onclick="addQuestion('short')"
+                class="px-3.5 py-2 rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 text-xs font-semibold hover:opacity-90 transition">
+          + Add Short Answer
+        </button>
+        <button type="button" onclick="addQuestion('long')"
+                class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 text-xs font-semibold hover:opacity-90 transition">
+          + Add Long Answer
+        </button>
+      </div>
+    </div>
+
+    <div id="questions-list" class="space-y-4"></div>
+
+    <div id="empty-questions" class="hidden bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 text-center text-sm text-slate-500">
+      No questions added yet. Click <strong>+ Add MCQ</strong>, <strong>+ Add Short Answer</strong>, or <strong>+ Add Long Answer</strong> above.
+    </div>
+  </section>
+
+  <!-- Action Footer -->
+  <div class="sticky bottom-20 lg:bottom-4 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-700 rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
+    <a href="{{ url_for('instructor.manage_assessments') }}"
+       class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+      Cancel
+    </a>
+    <div class="flex gap-2.5">
+      <button type="button" onclick="saveAssessment('draft')" id="btn-save-draft"
+              class="px-4 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-sm font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition">
+        Save as Draft
+      </button>
+      <button type="button" onclick="saveAssessment('published')" id="btn-publish"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+        {{ 'Update & Publish' if existing_assessment and existing_assessment.status == 'published' else 'Publish Assessment' }}
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const EXISTING = {{ existing_assessment | tojson }};
+  let questions = EXISTING ? (EXISTING.questions || []).map(q => ({ ...q })) : [];
+  let dragFromIdx = null;
+
+  function toggleGroupSelect() {
+    const isGroup = document.getElementById('a-visibility').value === 'group';
+    document.getElementById('group-select-wrap').classList.toggle('hidden', !isGroup);
+  }
+
+  function updateSummary() {
+    const totalQ = questions.length;
+    const totalM = questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+    const hasMcq = questions.some(q => q.section_type === 'mcq');
+    const hasWr = questions.some(q => q.section_type === 'short' || q.section_type === 'long');
+    const typeLabel = hasMcq && hasWr ? 'Mixed' : (hasWr ? 'Written' : 'MCQ');
+    document.getElementById('live-summary').textContent = `${totalQ} Q · ${totalM} Marks · ${typeLabel}`;
+  }
+
+  function addQuestion(sectionType) {
+    questions.push({
+      id: null,
+      section_type: sectionType,
+      prompt: '',
+      options: sectionType === 'mcq' ? ['', ''] : [],
+      correct_answers: sectionType === 'mcq' ? ['0'] : [],
+      multi_select: false,
+      marks: sectionType === 'long' ? 5 : (sectionType === 'short' ? 3 : 2)
+    });
+    renderQuestions();
+  }
+
+  function removeQuestion(idx) {
+    questions.splice(idx, 1);
+    renderQuestions();
+  }
+
+  function moveQuestion(idx, dir) {
+    const target = idx + dir;
+    if (target < 0 || target >= questions.length) return;
+    const temp = questions[idx];
+    questions[idx] = questions[target];
+    questions[target] = temp;
+    renderQuestions();
+  }
+
+  function onDragStart(idx) {
+    dragFromIdx = idx;
+  }
+
+  function onDragOver(e) {
+    e.preventDefault();
+  }
+
+  function onDrop(targetIdx) {
+    if (dragFromIdx === null || dragFromIdx === targetIdx) return;
+    const [moved] = questions.splice(dragFromIdx, 1);
+    questions.splice(targetIdx, 0, moved);
+    dragFromIdx = null;
+    renderQuestions();
+  }
+
+  function addOption(qIdx) {
+    questions[qIdx].options.push('');
+    renderQuestions();
+  }
+
+  function removeOption(qIdx, oIdx) {
+    const q = questions[qIdx];
+    if (q.options.length <= 2) {
+      showToast('MCQ needs at least 2 options.', 'warning');
+      return;
+    }
+    q.options.splice(oIdx, 1);
+    q.correct_answers = q.correct_answers
+      .map(Number)
+      .filter(i => i !== oIdx)
+      .map(i => (i > oIdx ? String(i - 1) : String(i)));
+    if (!q.correct_answers.length) q.correct_answers = ['0'];
+    renderQuestions();
+  }
+
+  function toggleMultiSelect(qIdx, checked) {
+    const q = questions[qIdx];
+    q.multi_select = checked;
+    if (!checked && q.correct_answers.length > 1) {
+      q.correct_answers = q.correct_answers.slice(0, 1);
+    }
+    renderQuestions();
+  }
+
+  function toggleCorrectOption(qIdx, oIdx, checked) {
+    const q = questions[qIdx];
+    const key = String(oIdx);
+    if (q.multi_select) {
+      const set = new Set(q.correct_answers);
+      if (checked) set.add(key); else set.delete(key);
+      q.correct_answers = Array.from(set).sort();
+    } else {
+      q.correct_answers = [key];
+    }
+  }
+
+  function renderQuestions() {
+    const host = document.getElementById('questions-list');
+    document.getElementById('empty-questions').classList.toggle('hidden', questions.length > 0);
+
+    host.innerHTML = questions.map((q, idx) => {
+      const label = q.section_type === 'mcq' ? 'MCQ' : (q.section_type === 'short' ? 'Short Answer' : 'Long Answer');
+      const badgeColor = q.section_type === 'mcq'
+        ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+        : (q.section_type === 'short'
+          ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+          : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300');
+
+      let optsHtml = '';
+      if (q.section_type === 'mcq') {
+        const inputType = q.multi_select ? 'checkbox' : 'radio';
+        optsHtml = `
+          <div class="pt-2 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-500">Options (mark correct answer${q.multi_select ? 's' : ''})</span>
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" ${q.multi_select ? 'checked' : ''} onchange="toggleMultiSelect(${idx}, this.checked)" class="rounded text-indigo-600" />
+                Multi-select
+              </label>
+            </div>
+            ${q.options.map((opt, oIdx) => `
+              <div class="flex items-center gap-2">
+                <input type="${inputType}" name="correct_${idx}" ${q.correct_answers.includes(String(oIdx)) ? 'checked' : ''}
+                       onchange="toggleCorrectOption(${idx}, ${oIdx}, this.checked)"
+                       title="Mark as correct" class="h-4 w-4 text-emerald-600 shrink-0" />
+                <input type="text" value="${escapeHtml(opt)}" placeholder="Option ${oIdx + 1}"
+                       oninput="questions[${idx}].options[${oIdx}] = this.value"
+                       class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="button" onclick="removeOption(${idx}, ${oIdx})" title="Remove option"
+                        class="px-2.5 py-2 rounded-lg text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40">✕</button>
+              </div>
+            `).join('')}
+            <button type="button" onclick="addOption(${idx})"
+                    class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Add Option</button>
+          </div>`;
+      } else {
+        optsHtml = `<p class="text-[11px] text-slate-400">Students will answer using the Quill rich-text editor; you grade it manually inside Evaluate Submissions.</p>`;
+      }
+
+      return `
+        <article draggable="true" ondragstart="onDragStart(${idx})" ondragover="onDragOver(event)" ondrop="onDrop(${idx})"
+                 class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3 cursor-grab active:cursor-grabbing">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-slate-400 text-xs select-none" title="Drag to reorder">⋮⋮</span>
+              <span class="text-sm font-bold">Q${idx + 1}</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeColor}">${label}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="text-xs text-slate-500 flex items-center gap-1">
+                Marks
+                <input type="number" min="0.5" max="500" step="0.5" value="${q.marks}"
+                       oninput="questions[${idx}].marks = parseFloat(this.value) || 0; updateSummary();"
+                       class="w-16 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold" />
+              </label>
+              <button type="button" onclick="moveQuestion(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move up"
+                      class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800">↑</button>
+              <button type="button" onclick="moveQuestion(${idx}, 1)" ${idx === questions.length - 1 ? 'disabled' : ''} title="Move down"
+                      class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800">↓</button>
+              <button type="button" onclick="removeQuestion(${idx})" title="Delete question"
+                      class="px-2 py-1 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">Delete</button>
+            </div>
+          </div>
+
+          <textarea rows="2" placeholder="Enter your question prompt..."
+                    oninput="questions[${idx}].prompt = this.value"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(q.prompt)}</textarea>
+          ${optsHtml}
+        </article>`;
+    }).join('');
+
+    updateSummary();
+  }
+
+  function showBuilderError(msg) {
+    const el = document.getElementById('builder-error');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function saveAssessment(status) {
+    const errBox = document.getElementById('builder-error');
+    errBox.classList.add('hidden');
+
+    const visibility = document.getElementById('a-visibility').value;
+    const groupSelect = document.getElementById('a-group');
+    const payload = {
+      title: document.getElementById('a-title').value.trim(),
+      description: document.getElementById('a-desc').value.trim(),
+      subject: document.getElementById('a-subject').value.trim() || 'General',
+      duration_minutes: parseInt(document.getElementById('a-duration').value, 10) || 30,
+      tags: document.getElementById('a-tags').value.trim(),
+      due_date: document.getElementById('a-due').value,
+      visibility,
+      group_id: visibility === 'group' && groupSelect ? groupSelect.value : null,
+      status,
+      questions
+    };
+
+    const btnDraft = document.getElementById('btn-save-draft');
+    const btnPub = document.getElementById('btn-publish');
+    btnDraft.disabled = true;
+    btnPub.disabled = true;
+
+    const url = EXISTING ? `/api/instructor/assessments/${EXISTING.id}` : '/api/instructor/assessments';
+    const method = EXISTING ? 'PUT' : 'POST';
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showBuilderError(data.error || 'Could not save assessment.');
+        showToast(data.error || 'Validation failed.', 'error');
+        return;
+      }
+      showToast(status === 'published' ? 'Assessment published!' : 'Saved as draft!', 'success');
+      setTimeout(() => { window.location.href = data.redirect; }, 450);
+    } catch (_e) {
+      showBuilderError('Network error while saving. Please try again.');
+    } finally {
+      btnDraft.disabled = false;
+      btnPub.disabled = false;
+    }
+  }
+
+  renderQuestions();
+</script>
+{% endblock %}

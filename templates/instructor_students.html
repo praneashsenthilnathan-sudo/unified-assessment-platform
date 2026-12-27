@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Students & Groups — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Students & Groups</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Inspect student performance summaries and organize students into groups for targeted tests.</p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+    <!-- Left 2 Columns: Student Performance Overview -->
+    <div class="lg:col-span-2 space-y-4">
+      <form method="GET" action="{{ url_for('instructor.students_overview') }}"
+            class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap gap-3">
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="Search student name, email, or institute code..."
+               class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <select name="scope" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+          <option value="all" {{ 'selected' if filters.scope == 'all' else '' }}>All Students</option>
+          <option value="attempted" {{ 'selected' if filters.scope == 'attempted' else '' }}>Attempted My Tests</option>
+        </select>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Search</button>
+      </form>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        {% if students %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+              <tr>
+                <th class="px-5 py-3">Student</th>
+                <th class="px-5 py-3">Attempts</th>
+                <th class="px-5 py-3">Pending</th>
+                <th class="px-5 py-3">Avg Score</th>
+                <th class="px-5 py-3 text-right">Submissions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+              {% for st in students %}
+              <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                <td class="px-5 py-3.5">
+                  <p class="font-semibold">{{ st.name }}</p>
+                  <p class="text-xs text-slate-400">{{ st.email }}{% if st.institute_code %} · {{ st.institute_code }}{% endif %}</p>
+                </td>
+                <td class="px-5 py-3.5 font-medium">{{ st.attempts }}</td>
+                <td class="px-5 py-3.5">
+                  {% if st.pending > 0 %}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">{{ st.pending }}</span>
+                  {% else %}
+                  <span class="text-slate-400">0</span>
+                  {% endif %}
+                </td>
+                <td class="px-5 py-3.5 font-semibold">
+                  {{ (st.avg_pct|string + '%') if st.avg_pct is not none else '—' }}
+                </td>
+                <td class="px-5 py-3.5 text-right">
+                  <a href="{{ url_for('instructor.evaluate_submissions', q=st.email) }}"
+                     class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    View
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-sm text-slate-500">No students found matching your filter.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right Column: Student Groups CRUD -->
+    <div class="space-y-4">
+      <form id="create-group-form" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+        <h2 class="font-semibold text-base">Create Student Group</h2>
+        <div class="flex gap-2">
+          <input id="new-group-name" type="text" placeholder="e.g. CS Final Year A"
+                 class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0">
+            Create
+          </button>
+        </div>
+      </form>
+
+      {% if groups %}
+      <div class="space-y-3">
+        {% for g in groups %}
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-sm">{{ g.name }}</h3>
+              <p class="text-[11px] text-slate-400">{{ g.member_count }} student{{ '' if g.member_count == 1 else 's' }}</p>
+            </div>
+            <button type="button" data-name="{{ g.name }}" onclick="deleteGroup({{ g.id }}, this.dataset.name)"
+                    class="text-xs font-semibold text-rose-600 hover:underline">
+              Delete
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            {% if g.members %}
+              {% for m in g.members %}
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-xs font-medium">
+                {{ m.name }}
+                <button type="button" onclick="removeMember({{ g.id }}, {{ m.id }})" class="hover:text-rose-500 font-bold" title="Remove">×</button>
+              </span>
+              {% endfor %}
+            {% else %}
+              <p class="text-xs text-slate-400">No students added yet.</p>
+            {% endif %}
+          </div>
+
+          {% if all_active_students %}
+          <div class="flex gap-2 pt-1">
+            <select id="add-stu-{{ g.id }}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs">
+              {% for st in all_active_students %}
+              <option value="{{ st.id }}">{{ st.name }} ({{ st.email }})</option>
+              {% endfor %}
+            </select>
+            <button type="button" onclick="addMember({{ g.id }})"
+                    class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold shrink-0">
+              Add
+            </button>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center text-xs text-slate-400">
+        No groups yet. Create a group above to assign assessments to specific students.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('create-group-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('new-group-name').value.trim();
+    if (name.length < 2) {
+      showToast('Enter a group name (min 2 characters).', 'warning');
+      return;
+    }
+    const res = await fetch('/api/instructor/groups', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Could not create group.', 'error');
+      return;
+    }
+    showToast(`Group "${name}" created!`, 'success');
+    setTimeout(() => window.location.reload(), 350);
+  });
+
+  async function deleteGroup(id, name) {
+    if (!confirm(`Delete group "${name}"? Assessments assigned to it will stay safe.`)) return;
+    const res = await fetch(`/api/instructor/groups/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Delete failed.', 'error');
+      return;
+    }
+    showToast('Group deleted.', 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+
+  async function addMember(groupId) {
+    const sel = document.getElementById(`add-stu-${groupId}`);
+    if (!sel || !sel.value) return;
+    const res = await fetch(`/api/instructor/groups/${groupId}/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student_id: sel.value })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Could not add student.', 'error');
+      return;
+    }
+    showToast('Student added to group!', 'success');
+    setTimeout(() => window.location.reload(), 300);
+  }
+
+  async function removeMember(groupId, studentId) {
+    const res = await fetch(`/api/instructor/groups/${groupId}/members/${studentId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Could not remove student.', 'error');
+      return;
+    }
+    showToast('Student removed.', 'info');
+    setTimeout(() => window.location.reload(), 300);
+  }
+</script>
+{% endblock %}

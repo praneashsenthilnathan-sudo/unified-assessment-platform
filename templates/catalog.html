@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Assessment Catalog — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Assessment Catalog</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Filter available tests by subject, instructor, due date, or type.</p>
+    </div>
+    <a href="{{ url_for('assessments.student_submissions') }}"
+       class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition self-start sm:self-auto">
+      My Submissions
+    </a>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="GET" action="{{ url_for('assessments.student_catalog') }}"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search title or tag..."
+           class="lg:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+    <select name="subject" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Subjects</option>
+      {% for s in subjects %}
+      <option value="{{ s }}" {{ 'selected' if filters.subject == s else '' }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="instructor_id" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Instructors</option>
+      {% for inst in instructors %}
+      <option value="{{ inst.id }}" {{ 'selected' if filters.instructor_id == (inst.id|string) else '' }}>{{ inst.name }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="type" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Types</option>
+      {% for t in ['MCQ', 'Written', 'Mixed'] %}
+      <option value="{{ t }}" {{ 'selected' if filters.type == t else '' }}>{{ t }}</option>
+      {% endfor %}
+    </select>
+
+    <div class="flex gap-2">
+      <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+        Apply
+      </button>
+      <a href="{{ url_for('assessments.student_catalog') }}"
+         class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+        Reset
+      </a>
+    </div>
+  </form>
+
+  <!-- Cards Grid -->
+  {% if assessments %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for a in assessments %}
+    <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4 hover:border-indigo-400 dark:hover:border-indigo-600 transition">
+      <div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+            {{ a.subject }}
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            {{ a.type }}
+          </span>
+        </div>
+
+        <h2 class="mt-3 font-bold text-lg leading-snug">{{ a.title }}</h2>
+        <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{{ a.description or 'Complete all questions before the timer expires.' }}</p>
+
+        <div class="mt-4 grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+            <span class="text-slate-400 block text-[10px]">Duration</span>
+            <span class="font-semibold">{{ a.duration_minutes }} min</span>
+          </div>
+          <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+            <span class="text-slate-400 block text-[10px]">Questions / Marks</span>
+            <span class="font-semibold">{{ a.question_count }} Q · {{ a.total_marks|int }} M</span>
+          </div>
+        </div>
+
+        <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          By <span class="font-medium text-slate-700 dark:text-slate-200">{{ a.instructor_name }}</span>
+          {% if a.due_date %} · Due {{ a.due_date }}{% endif %}
+        </p>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+        {% if a.submission_status in ('pending', 'evaluated') %}
+        <a href="{{ url_for('assessments.student_submissions') }}"
+           class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 transition">
+          {{ 'Evaluated' if a.submission_status == 'evaluated' else 'Pending' }} · View Submission
+        </a>
+        {% elif a.submission_status == 'in_progress' %}
+        <a href="{{ url_for('assessments.take_assessment', assessment_id=a.id) }}"
+           class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm flex items-center justify-center transition">
+          Resume Assessment
+        </a>
+        {% else %}
+        <a href="{{ url_for('assessments.take_assessment', assessment_id=a.id) }}"
+           class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center transition">
+          Start Assessment
+        </a>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center">
+    <p class="font-semibold text-slate-700 dark:text-slate-200">No matching assessments found.</p>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try resetting the filters or check back after your instructor publishes a new test.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Evaluate Submissions — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Evaluate Submissions</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">MCQs are auto-graded. Review written answers, enter marks, and send feedback to students.</p>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="GET" action="{{ url_for('instructor.evaluate_submissions') }}"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap gap-3">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search student name, email, or test..."
+           class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <select name="assessment_id" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm max-w-[240px]">
+      <option value="">All Assessments</option>
+      {% for a in my_assessments %}
+      <option value="{{ a.id }}" {{ 'selected' if filters.assessment_id == (a.id|string) else '' }}>{{ a.title }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Statuses</option>
+      <option value="pending" {{ 'selected' if filters.status == 'pending' else '' }}>Pending Review</option>
+      <option value="evaluated" {{ 'selected' if filters.status == 'evaluated' else '' }}>Evaluated</option>
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Apply</button>
+    <a href="{{ url_for('instructor.evaluate_submissions') }}"
+       class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Reset</a>
+  </form>
+
+  <!-- Submissions Table -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+    {% if submissions %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3">Student</th>
+            <th class="px-5 py-3">Assessment</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3">Score</th>
+            <th class="px-5 py-3">Submitted (UTC)</th>
+            <th class="px-5 py-3 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for s in submissions %}
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="px-5 py-3.5">
+              <p class="font-semibold">{{ s.student_name }}</p>
+              <p class="text-xs text-slate-400">{{ s.student_email }}</p>
+            </td>
+            <td class="px-5 py-3.5">
+              <p class="font-medium">{{ s.assessment_title }}</p>
+              <p class="text-xs text-slate-400">{{ s.subject }} · {{ s.type }}</p>
+            </td>
+            <td class="px-5 py-3.5">
+              {% if s.status == 'evaluated' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Evaluated</span>
+              {% else %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">Pending</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 font-semibold whitespace-nowrap">
+              {{ s.score|round(1) }} / {{ s.max_score|round(1) }}
+              {% if s.status == 'evaluated' %}
+              <span class="text-xs font-normal text-slate-400">({{ s.pct }}%)</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-xs text-slate-400 whitespace-nowrap">{{ s.submitted_at }}</td>
+            <td class="px-5 py-3.5 text-right">
+              <button type="button" onclick="openGradingModal({{ s.id }})"
+                      class="px-3.5 py-1.5 rounded-lg text-xs font-semibold {{ 'bg-indigo-600 hover:bg-indigo-700 text-white' if s.status == 'pending' else 'border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                {{ 'Grade Now' if s.status == 'pending' else 'Review / Edit' }}
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+      No submissions match these filters yet.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Grading Modal -->
+<div id="grading-modal" class="no-swipe hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4">
+  <div class="w-full max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+      <div>
+        <h3 id="grade-title" class="font-bold text-base">Grade Submission</h3>
+        <p id="grade-meta" class="text-xs text-slate-500"></p>
+      </div>
+      <button onclick="closeGradingModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+    </div>
+
+    <div id="grade-body" class="p-5 overflow-y-auto space-y-4 text-sm flex-1"></div>
+
+    <div class="px-5 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 shrink-0 flex flex-wrap items-center justify-between gap-3">
+      <div class="text-sm font-semibold">
+        Live Total: <span id="grade-live-total" class="text-indigo-600 dark:text-indigo-400">0</span> / <span id="grade-max-total">0</span>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="closeGradingModal()"
+                class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+          Cancel
+        </button>
+        <button type="button" id="submit-grade-btn" onclick="submitEvaluation()"
+                class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+          Submit Evaluation
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeSubmissionId = null;
+  let activeMcqScore = 0;
+  let activeMaxScore = 0;
+
+  async function openGradingModal(id) {
+    activeSubmissionId = id;
+    const modal = document.getElementById('grading-modal');
+    const body = document.getElementById('grade-body');
+    body.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Loading submission...</p>`;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    const res = await fetch(`/api/instructor/submissions/${id}`);
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      body.innerHTML = `<p class="text-center text-xs text-rose-500 py-8">${escapeHtml(data.error || 'Failed to load.')}</p>`;
+      return;
+    }
+
+    const s = data.submission;
+    activeMcqScore = Number(s.mcq_auto_score) || 0;
+    activeMaxScore = Number(s.max_score) || 0;
+
+    document.getElementById('grade-title').textContent = s.title;
+    document.getElementById('grade-meta').textContent = `${s.student_name} (${s.student_email}) · Status: ${s.status.toUpperCase()} · Auto MCQ Score: ${activeMcqScore}`;
+    document.getElementById('grade-max-total').textContent = activeMaxScore;
+
+    const qHtml = data.items.map((item, idx) => {
+      if (item.section_type === 'mcq') {
+        const picked = (item.student_answer || []).map(i => item.options[Number(i)] ?? i).join(', ') || 'No answer';
+        const correct = (item.correct_answers || []).map(i => item.options[Number(i)] ?? i).join(', ');
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-400 uppercase">Q${idx + 1} · MCQ (Auto-graded)</span>
+              <span class="text-xs font-bold ${item.is_correct ? 'text-emerald-600' : 'text-rose-500'}">${item.awarded_score} / ${item.marks}</span>
+            </div>
+            <p class="mt-1.5 font-medium">${escapeHtml(item.prompt)}</p>
+            <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">Student: <strong>${escapeHtml(picked)}</strong></p>
+            <p class="text-xs text-slate-500">Correct: ${escapeHtml(correct)}</p>
+          </div>`;
+      }
+      return `
+        <div class="p-4 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase">Q${idx + 1} · ${escapeHtml(item.section_type)} Answer</span>
+            <label class="text-xs font-semibold flex items-center gap-1.5">
+              Score (0 – ${item.marks}):
+              <input type="number" class="written-score-input w-20 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold"
+                     data-qid="${item.id}" data-max="${item.marks}"
+                     min="0" max="${item.marks}" step="0.5" value="${item.awarded_score}"
+                     oninput="updateLiveGradeTotal()" />
+            </label>
+          </div>
+          <p class="font-medium">${escapeHtml(item.prompt)}</p>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-sm">
+            ${item.student_answer || '<span class="text-slate-400">No response submitted.</span>'}
+          </div>
+        </div>`;
+    }).join('');
+
+    body.innerHTML = qHtml + `
+      <div class="pt-2">
+        <label for="grade-feedback" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Instructor Feedback / Comment Box</label>
+        <textarea id="grade-feedback" rows="3" placeholder="Share constructive feedback with the student..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(s.feedback)}</textarea>
+      </div>`;
+
+    updateLiveGradeTotal();
+  }
+
+  function updateLiveGradeTotal() {
+    let writtenSum = 0;
+    document.querySelectorAll('.written-score-input').forEach(inp => {
+      const val = parseFloat(inp.value) || 0;
+      writtenSum += Math.max(0, val);
+    });
+    document.getElementById('grade-live-total').textContent = Math.round((activeMcqScore + writtenSum) * 100) / 100;
+  }
+
+  function closeGradingModal() {
+    const modal = document.getElementById('grading-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    activeSubmissionId = null;
+  }
+
+  async function submitEvaluation() {
+    if (!activeSubmissionId) return;
+    const written_scores = {};
+    let invalidMsg = '';
+    document.querySelectorAll('.written-score-input').forEach(inp => {
+      const val = parseFloat(inp.value);
+      const maxVal = parseFloat(inp.dataset.max);
+      if (isNaN(val) || val < 0 || val > maxVal) {
+        invalidMsg = `Enter scores between 0 and ${maxVal} for written answers.`;
+      }
+      written_scores[inp.dataset.qid] = isNaN(val) ? 0 : val;
+    });
+    if (invalidMsg) {
+      showToast(invalidMsg, 'error');
+      return;
+    }
+
+    const feedback = document.getElementById('grade-feedback')?.value.trim() || '';
+    const btn = document.getElementById('submit-grade-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/instructor/submissions/${activeSubmissionId}/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ written_scores, feedback })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Evaluation failed.', 'error');
+        return;
+      }
+      showToast(`Graded ${data.score} / ${data.max_score}! Student notified.`, 'success');
+      setTimeout(() => window.location.reload(), 550);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+{% endblock %}

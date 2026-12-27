@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Assessment Oversight — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Assessment Oversight</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Review all platform assessments, detect duplicate titles, flag issues, and archive or delete old tests.</p>
+  </div>
+
+  <!-- Summary Strip -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Total</p>
+      <p class="mt-1 text-2xl font-bold">{{ summary.total }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Published</p>
+      <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ summary.published }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Flagged</p>
+      <p class="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">{{ summary.flagged }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Duplicate Titles</p>
+      <p class="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">{{ summary.duplicates }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm col-span-2 lg:col-span-1">
+      <p class="text-xs text-slate-500">Archived</p>
+      <p class="mt-1 text-2xl font-bold text-slate-500">{{ summary.archived }}</p>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="GET" action="{{ url_for('admin.oversight') }}"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap gap-3">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search title, subject, instructor, or tag..."
+           class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <select name="status" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Statuses</option>
+      <option value="published" {{ 'selected' if filters.status == 'published' else '' }}>Published</option>
+      <option value="draft" {{ 'selected' if filters.status == 'draft' else '' }}>Draft</option>
+      <option value="archived" {{ 'selected' if filters.status == 'archived' else '' }}>Archived</option>
+    </select>
+    <select name="flagged" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Items</option>
+      <option value="yes" {{ 'selected' if filters.flagged == 'yes' else '' }}>Flagged Only</option>
+      <option value="duplicate" {{ 'selected' if filters.flagged == 'duplicate' else '' }}>Duplicate Titles</option>
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Filter</button>
+    <a href="{{ url_for('admin.oversight') }}"
+       class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Reset</a>
+  </form>
+
+  <!-- Oversight Table -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+    {% if assessments %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3">Assessment</th>
+            <th class="px-5 py-3">Instructor</th>
+            <th class="px-5 py-3">Size</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for a in assessments %}
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 {{ 'bg-rose-50/30 dark:bg-rose-950/15' if a.is_flagged else '' }}">
+            <td class="px-5 py-3.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <p class="font-semibold">{{ a.title }}</p>
+                {% if a.is_flagged %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">Flagged</span>
+                {% endif %}
+                {% if a.is_duplicate %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">Duplicate</span>
+                {% endif %}
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {{ a.subject }} · {{ a.type }} · {{ a.duration_minutes }} min{% if a.due_date %} · Due {{ a.due_date }}{% endif %}
+              </p>
+              {% if a.is_flagged and a.flag_reason %}
+              <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">Reason: {{ a.flag_reason }}</p>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5">
+              <p class="font-medium text-xs">{{ a.instructor_name }}</p>
+              <p class="text-[11px] text-slate-400">{{ a.instructor_email }}</p>
+            </td>
+            <td class="px-5 py-3.5 text-xs whitespace-nowrap text-slate-500 dark:text-slate-400">
+              {{ a.question_count }} Q · {{ a.submission_count }} sub{{ '' if a.submission_count == 1 else 's' }}
+            </td>
+            <td class="px-5 py-3.5">
+              {% if a.status == 'published' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Published</span>
+              {% elif a.status == 'draft' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">Draft</span>
+              {% else %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Archived</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+              {% if a.is_flagged %}
+              <button type="button" data-id="{{ a.id }}" onclick="setFlag(this.dataset.id, false, '')"
+                      class="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+                Unflag
+              </button>
+              {% else %}
+              <button type="button" data-id="{{ a.id }}" data-title="{{ a.title }}" onclick="openFlagModal(this.dataset.id, this.dataset.title)"
+                      class="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/40">
+                Flag
+              </button>
+              {% endif %}
+
+              {% if a.status != 'archived' %}
+              <button type="button" data-id="{{ a.id }}" onclick="setAssessmentStatus(this.dataset.id, 'archived')"
+                      class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                Archive
+              </button>
+              {% else %}
+              <button type="button" data-id="{{ a.id }}" onclick="setAssessmentStatus(this.dataset.id, 'draft')"
+                      class="px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/40">
+                Restore
+              </button>
+              {% endif %}
+
+              <button type="button" data-id="{{ a.id }}" data-title="{{ a.title }}" onclick="deleteAssessmentAdmin(this.dataset.id, this.dataset.title)"
+                      class="px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                Delete
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-sm text-slate-500">No assessments found matching these filters.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Flag Reason Modal -->
+<div id="flag-modal" class="no-swipe hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4">
+  <form id="flag-form" class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-bold">Flag Assessment</h2>
+      <button type="button" onclick="closeFlagModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+    </div>
+    <p id="flag-target-title" class="text-sm font-medium text-slate-600 dark:text-slate-300"></p>
+    <div>
+      <label for="flag-reason" class="block text-sm font-medium mb-1">Reason for flagging</label>
+      <textarea id="flag-reason" rows="3" maxlength="300" placeholder="e.g. Duplicate test content, missing rubric, review needed..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+    </div>
+    <div class="flex gap-2">
+      <button type="button" onclick="closeFlagModal()"
+              class="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold">Cancel</button>
+      <button type="submit" id="flag-submit-btn"
+              class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-semibold">Flag & Notify</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeFlagId = null;
+
+  function openFlagModal(id, title) {
+    activeFlagId = id;
+    document.getElementById('flag-target-title').textContent = title;
+    document.getElementById('flag-reason').value = '';
+    const m = document.getElementById('flag-modal');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+    setTimeout(() => document.getElementById('flag-reason').focus(), 80);
+  }
+
+  function closeFlagModal() {
+    const m = document.getElementById('flag-modal');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+    activeFlagId = null;
+  }
+
+  document.getElementById('flag-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeFlagId) return;
+    const reason = document.getElementById('flag-reason').value.trim();
+    const btn = document.getElementById('flag-submit-btn');
+    btn.disabled = true;
+    try {
+      await setFlag(activeFlagId, true, reason);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function setFlag(id, isFlagged, reason) {
+    const res = await fetch(`/api/admin/assessments/${id}/flag`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_flagged: isFlagged, reason })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Flag action failed.', 'error');
+      return;
+    }
+    closeFlagModal();
+    showToast(isFlagged ? 'Assessment flagged & instructor notified.' : 'Flag cleared.', 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+
+  async function setAssessmentStatus(id, status) {
+    const res = await fetch(`/api/admin/assessments/${id}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Status update failed.', 'error');
+      return;
+    }
+    showToast(`Assessment marked ${status}.`, 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+
+  async function deleteAssessmentAdmin(id, title) {
+    if (!confirm(`Permanently delete "${title}" and all its submissions?`)) return;
+    const res = await fetch(`/api/admin/assessments/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Delete failed.', 'error');
+      return;
+    }
+    showToast('Assessment deleted.', 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+</script>
+{% endblock %}

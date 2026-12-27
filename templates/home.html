@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Home — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Hero Banner -->
+  <div class="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-6 sm:p-8 shadow-lg">
+    <span data-i18n="home_badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/15 backdrop-blur">
+      Quick Workspace
+    </span>
+    <h1 class="mt-3 text-2xl sm:text-4xl font-bold tracking-tight">
+      Hi, {{ current_user.name }}
+    </h1>
+    <p class="mt-2 text-indigo-100 text-sm sm:text-base max-w-2xl">
+      Signed in as <span class="font-semibold capitalize">{{ current_user.role }}</span>
+      {% if current_user.institute_code %} · {{ current_user.institute_code }}{% endif %}.
+      Launch your dashboard, manage your profile, or ask UAP Bot for instant platform stats.
+    </p>
+    <div class="mt-5 flex flex-wrap gap-3">
+      <a href="{{ dashboard_url }}" data-i18n="home_open_dash"
+         class="px-5 py-2.5 rounded-xl bg-white text-indigo-700 font-semibold text-sm hover:bg-indigo-50 transition shadow-sm">
+        Open Dashboard
+      </a>
+      <button type="button" onclick="toggleBot(true)" data-i18n="home_open_bot"
+              class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur text-white font-semibold text-sm transition">
+        Ask UAP Bot
+      </button>
+    </div>
+    <p class="lg:hidden mt-4 text-[11px] text-indigo-200/80">
+      Tip: Swipe left or right anywhere to switch screens.
+    </p>
+  </div>
+
+  <!-- Live Quick Stats -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    {% for card in stats %}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ card.label }}</p>
+      <p class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight">{{ card.value }}</p>
+      <p class="mt-1 text-[11px] text-slate-400">{{ card.sub }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Quick Actions & Alerts Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <a href="{{ dashboard_url }}" class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 rounded-2xl p-5 shadow-sm transition">
+        <p class="text-sm font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Role Dashboard</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">View live metrics, recent assessments, and activity table.</p>
+      </a>
+
+      <a href="{{ url_for('profile_page') }}" class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 rounded-2xl p-5 shadow-sm transition">
+        <p class="text-sm font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">My Profile & Photo</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Upload avatar, edit name or institute code, and update password.</p>
+      </a>
+
+      <a href="{{ url_for('settings_page') }}" class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-600 rounded-2xl p-5 shadow-sm transition">
+        <p class="text-sm font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Theme & Language</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Switch Dark/Light mode and English / Tanglish UI labels.</p>
+      </a>
+
+      <button type="button" onclick="comingSoon('Assessment Engine & Builder')" class="text-left group bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 rounded-2xl p-5 transition">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-semibold">Assessment Engine</p>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Next</span>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Builder, Timed MCQ/Quill Test UI, Auto-Save & Chart.js results.</p>
+      </button>
+    </div>
+
+    <!-- Recent Alerts -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 data-i18n="home_notif_title" class="font-semibold text-sm">Recent Notifications</h2>
+        <span class="text-[11px] text-slate-400">Live</span>
+      </div>
+      <div class="divide-y divide-slate-100 dark:divide-slate-800 flex-1">
+        {% if recent_notifs %}
+          {% for n in recent_notifs %}
+          <div class="px-5 py-3.5">
+            <p class="text-xs font-semibold">{{ n.title }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ n.message }}</p>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="px-5 py-8 text-center text-xs text-slate-400">No notifications yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

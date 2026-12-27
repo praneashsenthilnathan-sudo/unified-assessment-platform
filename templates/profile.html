@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}My Profile — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-4xl">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">My Profile</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your profile photo, personal details, and account security.</p>
+  </div>
+
+  <!-- Avatar & Quick Identity Card -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center gap-5">
+    <div class="relative shrink-0 self-start">
+      {% if current_user.avatar %}
+      <img id="profile-avatar-img" src="{{ current_user.avatar }}" alt="Avatar" class="h-20 w-20 rounded-2xl object-cover border border-slate-200 dark:border-slate-700" />
+      <div id="profile-avatar-fallback" class="hidden h-20 w-20 rounded-2xl bg-indigo-600 text-white items-center justify-center font-bold text-2xl">{{ current_user.name[0]|upper }}</div>
+      {% else %}
+      <img id="profile-avatar-img" src="" alt="Avatar" class="hidden h-20 w-20 rounded-2xl object-cover border border-slate-200 dark:border-slate-700" />
+      <div id="profile-avatar-fallback" class="h-20 w-20 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-2xl">{{ current_user.name[0]|upper }}</div>
+      {% endif %}
+    </div>
+
+    <div class="flex-1 min-w-0">
+      <h2 id="profile-heading-name" class="text-lg font-bold truncate">{{ current_user.name }}</h2>
+      <p class="text-sm text-slate-500 dark:text-slate-400 truncate">{{ current_user.email }}</p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">{{ current_user.role }}</span>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">{{ current_user.status }}</span>
+      </div>
+    </div>
+
+    <div class="shrink-0">
+      <input id="avatar-file-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="uploadAvatar(this)" />
+      <button type="button" onclick="document.getElementById('avatar-file-input').click()"
+              class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold transition">
+        Change Photo
+      </button>
+      <p class="text-[11px] text-slate-400 mt-1 text-center sm:text-right">PNG/JPG/WEBP · max 5 MB</p>
+    </div>
+  </div>
+
+  <!-- Stats Snapshot -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    {% for card in stats %}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500 dark:text-slate-400">{{ card.label }}</p>
+      <p class="mt-1 text-2xl font-bold">{{ card.value }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <!-- Edit Details -->
+    <form id="profile-form" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+      <h3 class="font-semibold text-base">Account Details</h3>
+
+      <div>
+        <label for="prof-name" class="block text-sm font-medium mb-1">Full Name</label>
+        <input id="prof-name" type="text" value="{{ current_user.name }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="prof-code" class="block text-sm font-medium mb-1">Institute Code</label>
+        <input id="prof-code" type="text" value="{{ current_user.institute_code }}"
+               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-sm font-medium mb-1 text-slate-400">Email (Locked)</label>
+          <input type="text" value="{{ current_user.email }}" disabled
+                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 text-sm text-slate-500 cursor-not-allowed" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1 text-slate-400">Role (Locked)</label>
+          <input type="text" value="{{ current_user.role|title }}" disabled
+                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 text-sm text-slate-500 cursor-not-allowed" />
+        </div>
+      </div>
+
+      <button type="submit" id="save-profile-btn"
+              class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+        Save Changes
+      </button>
+    </form>
+
+    <!-- Change Password -->
+    <form id="password-form" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-base">Change Password</h3>
+        <button type="button" onclick="toggleProfilePasswords(this)" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Show</button>
+      </div>
+
+      <div>
+        <label for="cur-pw" class="block text-sm font-medium mb-1">Current Password</label>
+        <input id="cur-pw" type="password"
+               class="pw-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="new-pw" class="block text-sm font-medium mb-1">New Password</label>
+        <input id="new-pw" type="password" placeholder="Minimum 6 characters"
+               class="pw-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <div>
+        <label for="cnf-pw" class="block text-sm font-medium mb-1">Confirm New Password</label>
+        <input id="cnf-pw" type="password"
+               class="pw-field w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <button type="submit" id="save-pw-btn"
+              class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:opacity-90 text-white text-sm font-semibold transition">
+        Update Password
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleProfilePasswords(btn) {
+    const fields = document.querySelectorAll('.pw-field');
+    const showing = fields[0]?.type === 'text';
+    fields.forEach(f => f.type = showing ? 'password' : 'text');
+    btn.textContent = showing ? 'Show' : 'Hide';
+  }
+
+  async function uploadAvatar(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('avatar', file);
+    try {
+      const res = await fetch('/api/profile/avatar', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Upload failed.', 'error');
+        return;
+      }
+      const url = data.avatar + '?t=' + Date.now();
+      ['profile-avatar-img', 'sidebar-avatar-img'].forEach(id => {
+        const img = document.getElementById(id);
+        if (img) { img.src = url; img.classList.remove('hidden'); }
+      });
+      ['profile-avatar-fallback', 'sidebar-avatar-fallback'].forEach(id => {
+        const fb = document.getElementById(id);
+        if (fb) fb.classList.add('hidden');
+      });
+      showToast('Profile photo updated!', 'success');
+    } catch (_e) {
+      showToast('Network error during photo upload.', 'error');
+    } finally {
+      input.value = '';
+    }
+  }
+
+  document.getElementById('profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('prof-name').value.trim();
+    const institute_code = document.getElementById('prof-code').value.trim();
+    const btn = document.getElementById('save-profile-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, institute_code })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Failed to save profile.', 'error');
+      } else {
+        document.getElementById('profile-heading-name').textContent = data.user.name;
+        const sbName = document.getElementById('sidebar-user-name');
+        if (sbName) sbName.textContent = data.user.name;
+        showToast('Profile details saved!', 'success');
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('password-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const current_password = document.getElementById('cur-pw').value;
+    const new_password = document.getElementById('new-pw').value;
+    const confirm_password = document.getElementById('cnf-pw').value;
+    const btn = document.getElementById('save-pw-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/profile/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_password, new_password, confirm_password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Password update failed.', 'error');
+      } else {
+        document.getElementById('password-form').reset();
+        showToast('Password updated successfully!', 'success');
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Manage Assessments — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Manage Assessments</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Edit drafts, publish tests, track submissions, or delete old assessments.</p>
+    </div>
+    <a href="{{ url_for('instructor.new_assessment') }}"
+       class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition self-start sm:self-auto">
+      + Create New Assessment
+    </a>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="GET" action="{{ url_for('instructor.manage_assessments') }}"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap gap-3">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search title, subject, or tag..."
+           class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <select name="status" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Statuses</option>
+      <option value="published" {{ 'selected' if filters.status == 'published' else '' }}>Published</option>
+      <option value="draft" {{ 'selected' if filters.status == 'draft' else '' }}>Draft</option>
+      <option value="archived" {{ 'selected' if filters.status == 'archived' else '' }}>Archived</option>
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Filter</button>
+    <a href="{{ url_for('instructor.manage_assessments') }}"
+       class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Reset</a>
+  </form>
+
+  <!-- List Table -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+    {% if assessments %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3">Assessment</th>
+            <th class="px-5 py-3">Type / Marks</th>
+            <th class="px-5 py-3">Assigned To</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3">Submissions</th>
+            <th class="px-5 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for a in assessments %}
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="px-5 py-3.5">
+              <p class="font-semibold">{{ a.title }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                {{ a.subject }} · {{ a.duration_minutes }} min{% if a.due_date %} · Due {{ a.due_date }}{% endif %}
+              </p>
+            </td>
+            <td class="px-5 py-3.5 text-xs">
+              <span class="font-semibold">{{ a.type }}</span>
+              <span class="block text-slate-400">{{ a.question_count }} Q · {{ a.total_marks|int }} M</span>
+            </td>
+            <td class="px-5 py-3.5 text-xs">
+              {% if a.visibility == 'group' and a.group_name %}
+              <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold">{{ a.group_name }}</span>
+              {% else %}
+              <span class="text-slate-500">Public</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5">
+              {% if a.status == 'published' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Published</span>
+              {% elif a.status == 'draft' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">Draft</span>
+              {% else %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Archived</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-xs whitespace-nowrap">
+              <a href="{{ url_for('instructor.evaluate_submissions', assessment_id=a.id) }}" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                {{ a.submission_count }} total
+              </a>
+              {% if a.pending_count > 0 %}
+              <span class="ml-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-semibold">
+                {{ a.pending_count }} pending
+              </span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+              <a href="{{ url_for('instructor.edit_assessment', assessment_id=a.id) }}"
+                 class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                Edit
+              </a>
+              {% if a.status == 'draft' %}
+              <button type="button" onclick="changeStatus({{ a.id }}, 'published')"
+                      class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                Publish
+              </button>
+              {% elif a.status == 'published' %}
+              <button type="button" onclick="changeStatus({{ a.id }}, 'draft')"
+                      class="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/40">
+                Unpublish
+              </button>
+              {% endif %}
+              <button type="button" data-title="{{ a.title }}" onclick="deleteAssessment({{ a.id }}, this.dataset.title)"
+                      class="px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                Delete
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+      No assessments found.
+      <a href="{{ url_for('instructor.new_assessment') }}" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline ml-1">Create your first assessment →</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function changeStatus(id, status) {
+    const res = await fetch(`/api/instructor/assessments/${id}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Status update failed.', 'error');
+      return;
+    }
+    showToast(`Assessment marked ${status}.`, 'success');
+    setTimeout(() => window.location.reload(), 400);
+  }
+
+  async function deleteAssessment(id, title) {
+    if (!confirm(`Delete "${title}" and all its questions & submissions? This cannot be undone.`)) return;
+    const res = await fetch(`/api/instructor/assessments/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Delete failed.', 'error');
+      return;
+    }
+    showToast('Assessment deleted.', 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Settings — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-3xl">
+  <div>
+    <h1 data-i18n="settings_title" class="text-2xl sm:text-3xl font-bold tracking-tight">Settings</h1>
+    <p data-i18n="settings_subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+      Personalize theme, language, and mobile app preferences.
+    </p>
+  </div>
+
+  <!-- Appearance -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+    <div>
+      <h2 class="font-semibold text-base">Appearance</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saved in localStorage and restored automatically across sessions.</p>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" id="theme-light-btn" onclick="setThemeMode(false)"
+              class="p-4 rounded-xl border text-left transition">
+        <p class="text-sm font-semibold">Light Mode</p>
+        <p class="text-xs text-slate-500 mt-0.5">Clean bright workspace</p>
+      </button>
+      <button type="button" id="theme-dark-btn" onclick="setThemeMode(true)"
+              class="p-4 rounded-xl border text-left transition">
+        <p class="text-sm font-semibold">Dark Mode</p>
+        <p class="text-xs text-slate-500 mt-0.5">Low-glare dark workspace</p>
+      </button>
+    </div>
+  </div>
+
+  <!-- Language Switcher -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+    <div>
+      <h2 class="font-semibold text-base">Interface & Voice Language</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Updates menu labels, UAP Bot replies, and voice mic recognition language.</p>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" id="lang-en-btn" onclick="setLangMode('en')"
+              class="p-4 rounded-xl border text-left transition">
+        <p class="text-sm font-semibold">English</p>
+        <p class="text-xs text-slate-500 mt-0.5">Standard UI · Mic: en-IN</p>
+      </button>
+      <button type="button" id="lang-ta-btn" onclick="setLangMode('ta-en')"
+              class="p-4 rounded-xl border text-left transition">
+        <p class="text-sm font-semibold">Tanglish</p>
+        <p class="text-xs text-slate-500 mt-0.5">Tamil-English · Mic: ta-IN</p>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile App / APK Status -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="font-semibold text-base">Mobile App & Android APK</h2>
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Ready</span>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+      Includes <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">/manifest.json</code>, safe-area inset padding, Instagram-style floating bottom bar, and left/right touch swipe navigation. Once deployed to Render on Day 3, paste the HTTPS URL into Median.co to generate your Android APK.
+    </p>
+  </div>
+
+  <!-- Session -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex items-center justify-between gap-4">
+    <div>
+      <h2 class="font-semibold text-base">Account Session</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Signed in as {{ current_user.email }}</p>
+    </div>
+    <a href="{{ url_for('logout_page') }}"
+       class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition shrink-0">
+      Sign Out
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function syncSettingsUI() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const active = 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300';
+    const inactive = 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800';
+
+    document.getElementById('theme-light-btn').className = `p-4 rounded-xl border text-left transition ${!isDark ? active : inactive}`;
+    document.getElementById('theme-dark-btn').className = `p-4 rounded-xl border text-left transition ${isDark ? active : inactive}`;
+
+    const lang = getLang();
+    document.getElementById('lang-en-btn').className = `p-4 rounded-xl border text-left transition ${lang === 'en' ? active : inactive}`;
+    document.getElementById('lang-ta-btn').className = `p-4 rounded-xl border text-left transition ${lang === 'ta-en' ? active : inactive}`;
+  }
+
+  function setThemeMode(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('uap-theme', dark ? 'dark' : 'light');
+    syncSettingsUI();
+    showToast(dark ? 'Dark mode enabled' : 'Light mode enabled', 'info');
+  }
+
+  function setLangMode(lang) {
+    applyLang(lang);
+    syncSettingsUI();
+    showToast(lang === 'ta-en' ? 'Tanglish UI enabled' : 'English UI enabled', 'success');
+  }
+
+  document.addEventListener('uap-theme-changed', syncSettingsUI);
+  document.addEventListener('uap-lang-changed', syncSettingsUI);
+  syncSettingsUI();
+</script>
+{% endblock %}

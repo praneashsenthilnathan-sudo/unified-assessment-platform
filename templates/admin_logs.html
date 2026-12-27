@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Logs & Reports — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Audit Logs & Reports</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Monitor suspicious behavior alerts, filter activity trails, and export logs to CSV.</p>
+    </div>
+    <a href="{{ url_for('admin.export_logs_csv', q=filters.q, role=filters.role, action=filters.action, date_from=filters.date_from, date_to=filters.date_to) }}"
+       class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition self-start sm:self-auto">
+      Download Filtered CSV
+    </a>
+  </div>
+
+  <!-- Anomaly / Suspicious Activity Alerts -->
+  <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="font-semibold text-base">Suspicious Behavior Alerts</h2>
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {{ 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' if anomalies else 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' }}">
+        {{ anomalies|length }} Alert{{ '' if anomalies|length == 1 else 's' }}
+      </span>
+    </div>
+
+    {% if anomalies %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {% for al in anomalies %}
+      <div class="p-4 rounded-xl border {{ 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/25' if al.severity == 'high' else 'border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/25' }}">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-sm font-semibold {{ 'text-rose-700 dark:text-rose-300' if al.severity == 'high' else 'text-amber-700 dark:text-amber-300' }}">{{ al.title }}</p>
+          <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-white/70 dark:bg-slate-900/70">{{ al.severity }}</span>
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">{{ al.message }}</p>
+        {% if al.time %}
+        <p class="text-[10px] text-slate-400 mt-1.5">{{ al.time }} UTC</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-xs text-slate-500 dark:text-slate-400">No bulk submission spikes, fast-submit timing flags, or repeated failed logins detected.</p>
+    {% endif %}
+  </section>
+
+  <!-- Filters -->
+  <form method="GET" action="{{ url_for('admin.logs_and_reports') }}"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search user, action, detail, IP..."
+           class="lg:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+    <select name="role" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Roles</option>
+      {% for r in ['student', 'instructor', 'admin', 'guest', 'system'] %}
+      <option value="{{ r }}" {{ 'selected' if filters.role == r else '' }}>{{ r|title }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="action" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Actions</option>
+      {% for act in actions %}
+      <option value="{{ act }}" {{ 'selected' if filters.action == act else '' }}>{{ act }}</option>
+      {% endfor %}
+    </select>
+
+    <div class="flex gap-2 lg:col-span-2">
+      <input type="date" name="date_from" value="{{ filters.date_from }}" aria-label="From date"
+             class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs" />
+      <input type="date" name="date_to" value="{{ filters.date_to }}" aria-label="To date"
+             class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs" />
+    </div>
+
+    <div class="sm:col-span-2 lg:col-span-6 flex justify-end gap-2">
+      <a href="{{ url_for('admin.logs_and_reports') }}"
+         class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Reset</a>
+      <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Apply Filters</button>
+    </div>
+  </form>
+
+  <!-- Logs Table -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="font-semibold text-sm">Activity Trail</h2>
+      <span class="text-xs text-slate-400">Showing up to {{ logs|length }} recent entries</span>
+    </div>
+
+    {% if logs %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3">User</th>
+            <th class="px-5 py-3">Role</th>
+            <th class="px-5 py-3">Action</th>
+            <th class="px-5 py-3">Details</th>
+            <th class="px-5 py-3">IP</th>
+            <th class="px-5 py-3">Time (UTC)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for log in logs %}
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="px-5 py-3 font-medium whitespace-nowrap">{{ log.user_name }}</td>
+            <td class="px-5 py-3 capitalize text-xs text-slate-500 dark:text-slate-400">{{ log.user_role }}</td>
+            <td class="px-5 py-3">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 whitespace-nowrap">{{ log.action }}</span>
+            </td>
+            <td class="px-5 py-3 text-xs text-slate-600 dark:text-slate-300">{{ log.details }}</td>
+            <td class="px-5 py-3 text-xs text-slate-400 whitespace-nowrap">{{ log.ip_address }}</td>
+            <td class="px-5 py-3 text-xs text-slate-400 whitespace-nowrap">{{ log.created_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-sm text-slate-500">No log entries match your current filter.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

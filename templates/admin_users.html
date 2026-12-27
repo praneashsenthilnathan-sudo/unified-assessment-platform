@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}User Management — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">User Management</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Add students or instructors, update roles, suspend or restore accounts.</p>
+    </div>
+    <button type="button" onclick="openAddUserModal()"
+            class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition self-start sm:self-auto">
+      + Add User
+    </button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Total Users</p>
+      <p class="mt-1 text-2xl font-bold">{{ counts.total }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Students</p>
+      <p class="mt-1 text-2xl font-bold text-indigo-600 dark:text-indigo-400">{{ counts.students }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Instructors</p>
+      <p class="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ counts.instructors }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Suspended</p>
+      <p class="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">{{ counts.suspended }}</p>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <form method="GET" action="{{ url_for('admin.manage_users') }}"
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap gap-3">
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="Search name, email, or institute code..."
+           class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    <select name="role" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Roles</option>
+      <option value="student" {{ 'selected' if filters.role == 'student' else '' }}>Student</option>
+      <option value="instructor" {{ 'selected' if filters.role == 'instructor' else '' }}>Instructor</option>
+      <option value="admin" {{ 'selected' if filters.role == 'admin' else '' }}>Admin</option>
+    </select>
+    <select name="status" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">
+      <option value="">All Statuses</option>
+      <option value="active" {{ 'selected' if filters.status == 'active' else '' }}>Active</option>
+      <option value="suspended" {{ 'selected' if filters.status == 'suspended' else '' }}>Suspended</option>
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Filter</button>
+    <a href="{{ url_for('admin.manage_users') }}"
+       class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Reset</a>
+  </form>
+
+  <!-- Users Table -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+    {% if users %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3">User</th>
+            <th class="px-5 py-3">Role</th>
+            <th class="px-5 py-3">Activity</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+          {% for u in users %}
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="px-5 py-3.5">
+              <p class="font-semibold">{{ u.name }}</p>
+              <p class="text-xs text-slate-400">{{ u.email }}{% if u.institute_code %} · {{ u.institute_code }}{% endif %}</p>
+            </td>
+            <td class="px-5 py-3.5">
+              {% if u.role == 'admin' %}
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white dark:bg-indigo-600">Admin (Locked)</span>
+              {% else %}
+              <select data-uid="{{ u.id }}" onchange="updateRole(this.dataset.uid, this.value)"
+                      class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold">
+                <option value="student" {{ 'selected' if u.role == 'student' else '' }}>Student</option>
+                <option value="instructor" {{ 'selected' if u.role == 'instructor' else '' }}>Instructor</option>
+              </select>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-xs text-slate-500">
+              {% if u.role == 'student' %}
+                {{ u.sub_count }} submission{{ '' if u.sub_count == 1 else 's' }}
+              {% elif u.role == 'instructor' %}
+                {{ u.test_count }} assessment{{ '' if u.test_count == 1 else 's' }}
+              {% else %}
+                System Admin
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5">
+              {% if u.status == 'active' %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Active</span>
+              {% else %}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">Suspended</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+              {% if u.role != 'admin' %}
+                {% if u.status == 'active' %}
+                <button type="button" data-uid="{{ u.id }}" data-next="suspended" onclick="updateStatus(this.dataset.uid, this.dataset.next)"
+                        class="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/40">
+                  Suspend
+                </button>
+                {% else %}
+                <button type="button" data-uid="{{ u.id }}" data-next="active" onclick="updateStatus(this.dataset.uid, this.dataset.next)"
+                        class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                  Activate
+                </button>
+                {% endif %}
+                <button type="button" data-uid="{{ u.id }}" data-email="{{ u.email }}" onclick="deleteUser(this.dataset.uid, this.dataset.email)"
+                        class="px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                  Delete
+                </button>
+              {% else %}
+                <span class="text-xs text-slate-400">Protected</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-10 text-center text-sm text-slate-500">No users found matching your filters.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Add User Modal -->
+<div id="add-user-modal" class="no-swipe hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm items-center justify-center p-4">
+  <form id="add-user-form" class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-bold">Add New User</h2>
+      <button type="button" onclick="closeAddUserModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Full Name</label>
+      <input id="new-u-name" type="text" required placeholder="e.g. Karthik R"
+             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Email</label>
+      <input id="new-u-email" type="email" required placeholder="user@uap.edu"
+             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1">Temporary Password</label>
+      <input id="new-u-pw" type="password" required minlength="6" placeholder="Minimum 6 characters"
+             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-sm font-medium mb-1">Role</label>
+        <select id="new-u-role" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+          <option value="student">Student</option>
+          <option value="instructor">Instructor</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Institute Code</label>
+        <input id="new-u-code" type="text" placeholder="UAP-CS"
+               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+    </div>
+
+    <p class="text-[11px] text-slate-400">Admin accounts use the invite-code signup flow for security.</p>
+
+    <div class="flex gap-2 pt-2">
+      <button type="button" onclick="closeAddUserModal()"
+              class="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold">Cancel</button>
+      <button type="submit" id="new-u-submit"
+              class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Create User</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openAddUserModal() {
+    const m = document.getElementById('add-user-modal');
+    m.classList.remove('hidden');
+    m.classList.add('flex');
+  }
+
+  function closeAddUserModal() {
+    const m = document.getElementById('add-user-modal');
+    m.classList.add('hidden');
+    m.classList.remove('flex');
+  }
+
+  document.getElementById('add-user-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('new-u-submit');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('new-u-name').value.trim(),
+          email: document.getElementById('new-u-email').value.trim(),
+          password: document.getElementById('new-u-pw').value,
+          role: document.getElementById('new-u-role').value,
+          institute_code: document.getElementById('new-u-code').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Could not create user.', 'error');
+        return;
+      }
+      showToast('User created!', 'success');
+      setTimeout(() => window.location.reload(), 400);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function updateRole(uid, role) {
+    const res = await fetch(`/api/admin/users/${uid}/role`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Role update failed.', 'error');
+      setTimeout(() => window.location.reload(), 500);
+      return;
+    }
+    showToast(`Role updated to ${role}.`, 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+
+  async function updateStatus(uid, status) {
+    const res = await fetch(`/api/admin/users/${uid}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Status update failed.', 'error');
+      return;
+    }
+    showToast(`Account set to ${status}.`, 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+
+  async function deleteUser(uid, email) {
+    if (!confirm(`Delete account "${email}" and related records? This cannot be undone.`)) return;
+    const res = await fetch(`/api/admin/users/${uid}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Delete failed.', 'error');
+      return;
+    }
+    showToast('User deleted.', 'success');
+    setTimeout(() => window.location.reload(), 350);
+  }
+</script>
+{% endblock %}

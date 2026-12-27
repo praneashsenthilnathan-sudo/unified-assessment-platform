@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Sign In' if mode == 'login' else 'Create Account' }} — {{ branding.institute_name }}{% endblock %}
+
+{% block public_content %}
+<div class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Left Brand Panel -->
+  <div class="hidden lg:flex lg:w-5/12 bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-12 flex-col justify-between">
+    <div>
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center font-bold text-lg">U</div>
+        <span class="font-semibold text-lg tracking-tight">{{ branding.institute_name }}</span>
+      </div>
+      <h1 class="mt-12 text-4xl font-bold leading-tight">
+        One secure platform for every assessment.
+      </h1>
+      <p class="mt-4 text-indigo-100/90 text-base leading-relaxed">
+        Students attempt timed MCQ and subjective exams with auto-save. Instructors build, assign, and grade with analytics. Admins oversee users, audit trails, and branding.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4 text-sm">
+      <div class="p-4 rounded-xl bg-white/10 backdrop-blur">
+        <p class="font-semibold text-lg">JWT</p>
+        <p class="text-indigo-200 text-xs mt-0.5">Role-based access</p>
+      </div>
+      <div class="p-4 rounded-xl bg-white/10 backdrop-blur">
+        <p class="font-semibold text-lg">Auto</p>
+        <p class="text-indigo-200 text-xs mt-0.5">MCQ grading</p>
+      </div>
+      <div class="p-4 rounded-xl bg-white/10 backdrop-blur">
+        <p class="font-semibold text-lg">Live</p>
+        <p class="text-indigo-200 text-xs mt-0.5">Audit logging</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Auth Form -->
+  <div class="flex-1 flex flex-col items-center justify-center p-6 sm:p-10 relative">
+    <button onclick="toggleTheme()"
+            class="absolute top-4 right-4 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+      <span class="dark:hidden">Dark Mode</span>
+      <span class="hidden dark:inline">Light Mode</span>
+    </button>
+
+    <div class="w-full max-w-md">
+      <div class="lg:hidden flex items-center gap-2.5 mb-6">
+        <div class="h-9 w-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold">U</div>
+        <span class="font-semibold text-base">{{ branding.institute_name }}</span>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 sm:p-8">
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-6">
+          <button type="button" id="tab-login" onclick="switchMode('login')"
+                  class="py-2 rounded-lg text-sm font-semibold transition">
+            Sign In
+          </button>
+          <button type="button" id="tab-signup" onclick="switchMode('signup')"
+                  class="py-2 rounded-lg text-sm font-semibold transition">
+            Sign Up
+          </button>
+        </div>
+
+        <h2 id="form-heading" class="text-xl font-bold tracking-tight">Welcome back</h2>
+        <p id="form-subheading" class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          Sign in to open your role-based dashboard.
+        </p>
+
+        <!-- Error Box -->
+        <div id="error-box" class="hidden mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm"></div>
+
+        <form id="auth-form" class="mt-5 space-y-4" novalidate>
+          <!-- Signup Only: Name -->
+          <div id="name-group" class="hidden">
+            <label for="name" class="block text-sm font-medium mb-1">Full Name</label>
+            <input id="name" type="text" placeholder="e.g. Praneash S"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Email -->
+          <div>
+            <label for="email" class="block text-sm font-medium mb-1">Email Address</label>
+            <input id="email" type="email" autocomplete="email" placeholder="you@college.edu"
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- Password with Show/Hide Toggle -->
+          <div>
+            <label for="password" class="block text-sm font-medium mb-1">Password</label>
+            <div class="relative">
+              <input id="password" type="password" autocomplete="current-password" placeholder="Minimum 6 characters"
+                     class="w-full px-3.5 py-2.5 pr-16 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="button" id="toggle-pw" onclick="togglePassword()"
+                      class="absolute right-3 top-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                Show
+              </button>
+            </div>
+          </div>
+
+          <!-- Signup Only: Role & Institute Code -->
+          <div id="signup-extra" class="hidden space-y-4">
+            <div>
+              <label class="block text-sm font-medium mb-1.5">Select Role</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-role="student" onclick="selectRole('student')"
+                        class="role-btn py-2 rounded-xl border text-xs font-semibold transition">Student</button>
+                <button type="button" data-role="instructor" onclick="selectRole('instructor')"
+                        class="role-btn py-2 rounded-xl border text-xs font-semibold transition">Instructor</button>
+                <button type="button" data-role="admin" onclick="selectRole('admin')"
+                        class="role-btn py-2 rounded-xl border text-xs font-semibold transition">Admin</button>
+              </div>
+              <input type="hidden" id="role" value="student" />
+            </div>
+
+            <div>
+              <label for="institute_code" class="block text-sm font-medium mb-1">Institute Code <span class="text-slate-400 font-normal">(optional)</span></label>
+              <input id="institute_code" type="text" placeholder="e.g. UAP-CS"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div id="admin-code-group" class="hidden">
+              <label for="admin_code" class="block text-sm font-medium mb-1 text-amber-700 dark:text-amber-400">Admin Invite Code</label>
+              <input id="admin_code" type="text" placeholder="Required for Admin accounts"
+                     class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-950/20 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Extra validation layer protects Admin registration.</p>
+            </div>
+          </div>
+
+          <button type="submit" id="submit-btn"
+                  class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition disabled:opacity-60">
+            Sign In
+          </button>
+        </form>
+
+        <!-- Quick Demo Accounts -->
+        <div id="demo-section" class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2.5">Quick Demo Credentials (Click to fill)</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="fillDemo('student@uap.edu', 'Student@123')"
+                    class="py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Student
+            </button>
+            <button type="button" onclick="fillDemo('instructor@uap.edu', 'Instructor@123')"
+                    class="py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Instructor
+            </button>
+            <button type="button" onclick="fillDemo('admin@uap.edu', 'Admin@123')"
+                    class="py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Admin
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let currentMode = "{{ mode }}";
+
+  function switchMode(mode) {
+    currentMode = mode;
+    const isSignup = mode === 'signup';
+    document.getElementById('name-group').classList.toggle('hidden', !isSignup);
+    document.getElementById('signup-extra').classList.toggle('hidden', !isSignup);
+    document.getElementById('demo-section').classList.toggle('hidden', isSignup);
+    document.getElementById('form-heading').textContent = isSignup ? 'Create your account' : 'Welcome back';
+    document.getElementById('form-subheading').textContent = isSignup
+      ? 'Choose your role to get started.'
+      : 'Sign in to open your role-based dashboard.';
+    document.getElementById('submit-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
+    document.getElementById('password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+
+    const activeTab = 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm';
+    const inactiveTab = 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200';
+    document.getElementById('tab-login').className = `py-2 rounded-lg text-sm font-semibold transition ${!isSignup ? activeTab : inactiveTab}`;
+    document.getElementById('tab-signup').className = `py-2 rounded-lg text-sm font-semibold transition ${isSignup ? activeTab : inactiveTab}`;
+    clearError();
+  }
+
+  function selectRole(role) {
+    document.getElementById('role').value = role;
+    document.querySelectorAll('.role-btn').forEach(btn => {
+      const selected = btn.dataset.role === role;
+      btn.className = `role-btn py-2 rounded-xl border text-xs font-semibold transition ${
+        selected
+          ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+      }`;
+    });
+    document.getElementById('admin-code-group').classList.toggle('hidden', role !== 'admin');
+  }
+
+  function togglePassword() {
+    const pw = document.getElementById('password');
+    const btn = document.getElementById('toggle-pw');
+    const showing = pw.type === 'text';
+    pw.type = showing ? 'password' : 'text';
+    btn.textContent = showing ? 'Show' : 'Hide';
+  }
+
+  function fillDemo(email, password) {
+    if (currentMode !== 'login') switchMode('login');
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = password;
+    showToast(`Filled ${email}`, 'info');
+  }
+
+  function showError(msg) {
+    const box = document.getElementById('error-box');
+    box.textContent = msg;
+    box.classList.remove('hidden');
+  }
+
+  function clearError() {
+    const box = document.getElementById('error-box');
+    box.textContent = '';
+    box.classList.add('hidden');
+  }
+
+  document.getElementById('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearError();
+
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!email || !email.includes('@')) {
+      showError('Please enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      showError('Please enter your password.');
+      return;
+    }
+
+    const payload = { email, password };
+    let endpoint = '/api/auth/login';
+
+    if (currentMode === 'signup') {
+      const name = document.getElementById('name').value.trim();
+      const role = document.getElementById('role').value;
+      const institute_code = document.getElementById('institute_code').value.trim();
+      const admin_code = document.getElementById('admin_code').value.trim();
+
+      if (name.length < 2) {
+        showError('Full name must be at least 2 characters.');
+        return;
+      }
+      if (password.length < 6) {
+        showError('Password must be at least 6 characters.');
+        return;
+      }
+      if (role === 'admin' && !admin_code) {
+        showError('Admin Invite Code is required to register as an Admin.');
+        return;
+      }
+      Object.assign(payload, { name, role, institute_code, admin_code });
+      endpoint = '/api/auth/signup';
+    }
+
+    const btn = document.getElementById('submit-btn');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Please wait...';
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showError(data.error || 'Authentication failed. Please try again.');
+        showToast(data.error || 'Authentication failed.', 'error');
+        btn.disabled = false;
+        btn.textContent = origText;
+        return;
+      }
+      showToast('Success! Redirecting to dashboard...', 'success');
+      window.location.href = data.redirect;
+    } catch (err) {
+      showError('Network error. Make sure the Flask server is running.');
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  });
+
+  switchMode(currentMode);
+  selectRole('student');
+</script>
+{% endblock %}

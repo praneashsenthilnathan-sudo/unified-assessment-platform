@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}{{ current_user.role|title }} Dashboard — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+        {{ current_user.role }} Workspace
+      </span>
+      <h1 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight">{{ role_heading }}</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{{ role_subtitle }}</p>
+    </div>
+
+    {% if current_user.role == 'instructor' %}
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <a href="{{ url_for('instructor.evaluate_submissions') }}"
+         class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition">
+        Evaluate Pending
+      </a>
+      <a href="{{ url_for('instructor.new_assessment') }}"
+         class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+        + Create New Assessment
+      </a>
+    </div>
+    {% elif current_user.role == 'student' %}
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <a href="{{ url_for('calendar_page') }}"
+         class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition">
+        Calendar
+      </a>
+      <a href="{{ url_for('assessments.student_catalog') }}"
+         class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+        Browse Assessments
+      </a>
+    </div>
+    {% elif current_user.role == 'admin' %}
+    <div class="flex flex-wrap gap-2 shrink-0">
+      <a href="{{ url_for('admin.logs_and_reports') }}"
+         class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold transition">
+        Logs & CSV
+      </a>
+      <a href="{{ url_for('admin.platform_settings') }}"
+         class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+        Platform Settings
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    {% set color_map = {
+      'indigo': 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+      'emerald': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+      'amber': 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+      'sky': 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+      'rose': 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+    } %}
+    {% for card in stats %}
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="flex items-center justify-between">
+        <p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ card.label }}</p>
+        <span class="h-2.5 w-2.5 rounded-full {{ color_map.get(card.color, color_map['indigo']) }}"></span>
+      </div>
+      <p class="mt-3 text-3xl font-bold tracking-tight">{{ card.value }}</p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ card.sub }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Recent Section -->
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="font-semibold text-base">{{ section_title }}</h2>
+      {% if current_user.role == 'admin' %}
+      <a href="{{ url_for('admin.logs_and_reports') }}" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View All Logs →</a>
+      {% else %}
+      <span class="text-xs text-slate-400">Live from SQLite</span>
+      {% endif %}
+    </div>
+
+    {% if recent_items %}
+      {% if current_user.role == 'admin' %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 dark:text-slate-400">
+            <tr>
+              <th class="px-5 py-3">User</th>
+              <th class="px-5 py-3">Role</th>
+              <th class="px-5 py-3">Action</th>
+              <th class="px-5 py-3">Details</th>
+              <th class="px-5 py-3">IP</th>
+              <th class="px-5 py-3">Time (UTC)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+            {% for log in recent_items %}
+            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+              <td class="px-5 py-3 font-medium">{{ log.user_name }}</td>
+              <td class="px-5 py-3 capitalize text-slate-500 dark:text-slate-400">{{ log.user_role }}</td>
+              <td class="px-5 py-3">
+                <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800">{{ log.action }}</span>
+              </td>
+              <td class="px-5 py-3 text-slate-600 dark:text-slate-300">{{ log.details }}</td>
+              <td class="px-5 py-3 text-xs text-slate-400">{{ log.ip_address }}</td>
+              <td class="px-5 py-3 text-xs text-slate-400 whitespace-nowrap">{{ log.created_at }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="divide-y divide-slate-200 dark:divide-slate-800">
+        {% for item in recent_items %}
+        <div class="px-5 py-4 flex items-center justify-between gap-4">
+          <div class="min-w-0">
+            <p class="font-medium truncate">{{ item.title }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {{ item.subject }} · {{ item.type }} · {{ item.duration_minutes }} min
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 capitalize">
+              {{ item.status or 'published' }}
+            </span>
+            {% if current_user.role == 'instructor' %}
+            <a href="{{ url_for('instructor.edit_assessment', assessment_id=item.id) }}"
+               class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              Edit
+            </a>
+            {% elif current_user.role == 'student' %}
+            <a href="{{ url_for('assessments.student_catalog', q=item.title) }}"
+               class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              Open
+            </a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% else %}
+    <div class="px-5 py-10 text-center">
+      <p class="text-sm text-slate-500 dark:text-slate-400">{{ empty_msg }}</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

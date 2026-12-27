@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Platform Settings — {{ branding.institute_name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 max-w-4xl">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Platform Settings</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Configure institutional branding, broadcast announcements, and archive or reset test data.</p>
+  </div>
+
+  <!-- Database Snapshot -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Users</p>
+      <p class="mt-1 text-2xl font-bold">{{ stats.users }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Active Tests</p>
+      <p class="mt-1 text-2xl font-bold">{{ stats.assessments }}</p>
+      <p class="text-[11px] text-slate-400">{{ stats.archived_assessments }} archived</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Active Submissions</p>
+      <p class="mt-1 text-2xl font-bold">{{ stats.submissions }}</p>
+      <p class="text-[11px] text-slate-400">{{ stats.archived_submissions }} archived</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Audit Logs</p>
+      <p class="mt-1 text-2xl font-bold">{{ stats.logs }}</p>
+    </div>
+  </div>
+
+  <!-- Institute Branding -->
+  <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5">
+    <h2 class="font-semibold text-base">Institute Branding</h2>
+
+    <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+      {% if branding.institute_logo %}
+      <img id="brand-preview-img" src="{{ branding.institute_logo }}" alt="Institute Logo" class="h-16 w-16 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+      {% else %}
+      <div class="h-16 w-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-2xl shrink-0">{{ branding.institute_name[0]|upper }}</div>
+      {% endif %}
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="logo-file-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="uploadLogo(this)" />
+        <button type="button" onclick="document.getElementById('logo-file-input').click()"
+                class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+          Upload Logo
+        </button>
+        {% if branding.institute_logo %}
+        <button type="button" onclick="removeLogo()"
+                class="px-4 py-2 rounded-xl text-rose-600 dark:text-rose-400 text-sm font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40">
+          Remove Logo
+        </button>
+        {% endif %}
+        <span class="text-[11px] text-slate-400 w-full">PNG, JPG, JPEG, or WEBP · max 5 MB</span>
+      </div>
+    </div>
+
+    <form id="branding-form" class="flex flex-col sm:flex-row gap-3 pt-1">
+      <input id="inst-name-input" type="text" value="{{ branding.institute_name }}" maxlength="80" placeholder="Institute or platform name"
+             class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <button type="submit" id="save-brand-btn"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shrink-0">
+        Save Name
+      </button>
+    </form>
+  </section>
+
+  <!-- Broadcast Announcement -->
+  <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+    <div>
+      <h2 class="font-semibold text-base">Broadcast Announcement</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Push an alert notification to active users.</p>
+    </div>
+
+    <form id="announcement-form" class="space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <input id="ann-title" type="text" maxlength="100" placeholder="Announcement title"
+               class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <select id="ann-target" class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+          <option value="all">All Active Users</option>
+          <option value="student">Students Only</option>
+          <option value="instructor">Instructors Only</option>
+        </select>
+      </div>
+      <textarea id="ann-message" rows="2" maxlength="500" placeholder="Write the announcement message..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      <button type="submit" id="ann-submit-btn"
+              class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:opacity-90 text-white text-sm font-semibold">
+        Send Announcement
+      </button>
+    </form>
+  </section>
+
+  <!-- Data Management -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <!-- Archive Old Data -->
+    <form id="archive-form" class="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 rounded-2xl p-6 shadow-sm space-y-3">
+      <h2 class="font-semibold text-base text-amber-700 dark:text-amber-400">Archive Old Data</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Marks assessments and submissions created before the selected date as archived (preserved in DB).</p>
+      <div>
+        <label class="block text-xs font-medium mb-1">Cutoff Date</label>
+        <input id="arch-date" type="date" required
+               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Type <strong>ARCHIVE</strong> to confirm</label>
+        <input id="arch-confirm" type="text" placeholder="ARCHIVE"
+               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <button type="submit" id="arch-btn"
+              class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-semibold">
+        Archive Records
+      </button>
+    </form>
+
+    <!-- Reset Test Data -->
+    <form id="reset-form" class="bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 rounded-2xl p-6 shadow-sm space-y-3">
+      <h2 class="font-semibold text-base text-rose-700 dark:text-rose-400">Reset Test Data</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Deletes all student submissions. User accounts stay intact. Optionally delete all assessments and groups too.</p>
+      <label class="flex items-center gap-2 text-xs font-medium cursor-pointer pt-1">
+        <input id="reset-inc-assessments" type="checkbox" class="rounded text-rose-600" />
+        Also delete all assessments & student groups
+      </label>
+      <div>
+        <label class="block text-xs font-medium mb-1">Type <strong>RESET</strong> to confirm</label>
+        <input id="reset-confirm" type="text" placeholder="RESET"
+               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <button type="submit" id="reset-btn"
+              class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">
+        Reset Data
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('branding-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('save-brand-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/branding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ institute_name: document.getElementById('inst-name-input').value.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Could not update name.', 'error');
+        return;
+      }
+      showToast('Institute name updated!', 'success');
+      setTimeout(() => window.location.reload(), 450);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function uploadLogo(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('logo', file);
+    try {
+      const res = await fetch('/api/admin/branding/logo', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Logo upload failed.', 'error');
+        return;
+      }
+      showToast('Institute logo updated!', 'success');
+      setTimeout(() => window.location.reload(), 450);
+    } finally {
+      input.value = '';
+    }
+  }
+
+  async function removeLogo() {
+    if (!confirm('Remove the current institute logo?')) return;
+    const res = await fetch('/api/admin/branding/logo', { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast(data.error || 'Could not remove logo.', 'error');
+      return;
+    }
+    showToast('Logo removed.', 'info');
+    setTimeout(() => window.location.reload(), 400);
+  }
+
+  document.getElementById('announcement-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('ann-submit-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('ann-title').value.trim(),
+          message: document.getElementById('ann-message').value.trim(),
+          target: document.getElementById('ann-target').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Broadcast failed.', 'error');
+        return;
+      }
+      document.getElementById('announcement-form').reset();
+      showToast(`Announcement sent to ${data.recipients} user(s)!`, 'success');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('archive-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('arch-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/data/archive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          before_date: document.getElementById('arch-date').value,
+          confirm: document.getElementById('arch-confirm').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Archive failed.', 'error');
+        return;
+      }
+      showToast(`Archived ${data.archived_assessments} test(s) & ${data.archived_submissions} submission(s).`, 'success');
+      setTimeout(() => window.location.reload(), 600);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('reset-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('reset-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/data/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confirm: document.getElementById('reset-confirm').value.trim(),
+          include_assessments: document.getElementById('reset-inc-assessments').checked
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || 'Reset failed.', 'error');
+        return;
+      }
+      showToast(`Deleted ${data.deleted_submissions} submission(s)${data.deleted_assessments ? ' & ' + data.deleted_assessments + ' test(s)' : ''}.`, 'success');
+      setTimeout(() => window.location.reload(), 650);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}
